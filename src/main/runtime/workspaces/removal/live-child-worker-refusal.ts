@@ -49,9 +49,27 @@ export type LiveChildWorkerRefusalParent =
 type LiveChildWorkerRefusalRuntime = Partial<
   Pick<
     OrcaRuntimeService,
-    'getExistingOrchestrationDb' | 'getLivePtyForHandle' | 'requireStore' | 'showManagedWorktree'
+    | 'getExistingOrchestrationDb'
+    | 'getTerminalPtyForHandle'
+    | 'requireStore'
+    | 'showManagedWorktree'
   >
 >
+
+function resolveConnectedPtyForHandle(
+  runtime: LiveChildWorkerRefusalRuntime,
+  handle: string
+): RuntimePtyWorktreeRecord | null {
+  if (!runtime.getTerminalPtyForHandle) {
+    return null
+  }
+  try {
+    const { pty } = runtime.getTerminalPtyForHandle(handle)
+    return pty.connected ? pty : null
+  } catch {
+    return null
+  }
+}
 
 function ptyMatchesExecutionHost(
   pty: Pick<RuntimePtyWorktreeRecord, 'ptyId' | 'connectionId'>,
@@ -198,12 +216,12 @@ export async function refuseRemovalWithLiveChildWorkers(
       continue
     }
     const child = children.get(worktreeIdentityKey(row.worktree_id))
-    const live = runtime.getLivePtyForHandle?.(row.terminal_handle)
+    const pty = resolveConnectedPtyForHandle(runtime, row.terminal_handle)
     if (
       !child ||
-      !live?.pty.connected ||
-      !ptyFiledIn(live.pty.worktreeId, row.worktree_id, 'every') ||
-      !ptyMatchesExecutionHost(live.pty, child.hostId)
+      !pty ||
+      !ptyFiledIn(pty.worktreeId, row.worktree_id, 'every') ||
+      !ptyMatchesExecutionHost(pty, child.hostId)
     ) {
       continue
     }

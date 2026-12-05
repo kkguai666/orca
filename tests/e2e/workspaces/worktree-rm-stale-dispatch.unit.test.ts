@@ -247,6 +247,75 @@ it('refuses removing a parent even with --force while a child runs a live worker
   }
 })
 
+it('refuses removing a parent while a child worker runs in a renderer-adopted window tab', async () => {
+  const { repoPath, store, db, runtime, client, addWorktree } = await setupRepoFixture()
+  try {
+    const parent = addWorktree('adopted-parent')
+    const child = addWorktree('adopted-child')
+    linkChildWorktree(
+      store,
+      { id: parent.id, instanceId: 'adopted-parent' },
+      { id: child.id, instanceId: 'adopted-child' }
+    )
+
+    const tabId = '11111111-1111-4111-8111-111111111111'
+    const leafId = '22222222-2222-4222-8222-222222222222'
+    runtime.registerPty('pty-adopted-tab', child.id)
+    await runtime.syncWindowGraph(1, {
+      tabs: [
+        {
+          tabId,
+          worktreeId: child.id,
+          title: 'Codex',
+          activeLeafId: leafId,
+          layout: null
+        }
+      ],
+      leaves: [{ tabId, worktreeId: child.id, leafId, paneRuntimeId: 1, ptyId: 'pty-adopted-tab' }]
+    })
+    const adoptedHandle = (await runtime.listTerminals(`id:${child.id}`, 10)).terminals[0]?.handle
+    expect(adoptedHandle).toEqual(expect.any(String))
+
+    db.db
+      .prepare(
+        `INSERT INTO worker_dispatches (dispatch_id, state, worktree_id, agent_terminal_handle)
+         VALUES ('adopted-worker', 'ready', ?, ?)`
+      )
+      .run(child.id, adoptedHandle ?? '')
+
+    await expect(
+      dispatch(['worktree', 'rm'], {
+        client,
+        cwd: repoPath,
+        flags: new Map<string, string | boolean>([
+          ['worktree', `id:${parent.id}`],
+          ['force', true]
+        ]),
+        json: true
+      })
+    ).rejects.toThrow(
+      `Cannot remove adopted-parent: a worker is still running in child workspace adopted-child (${adoptedHandle}). Stop the worker or remove the child workspace first.`
+    )
+    expect(existsSync(parent.path)).toBe(true)
+
+    await runtime.onPtyExit('pty-adopted-tab', 0)
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await dispatch(['worktree', 'rm'], {
+      client,
+      cwd: repoPath,
+      flags: new Map<string, string | boolean>([
+        ['worktree', `id:${parent.id}`],
+        ['force', false]
+      ]),
+      json: true
+    })
+    expect(JSON.parse(String(log.mock.calls.at(-1)?.[0])).result.removed).toBe(true)
+    expect(existsSync(parent.path)).toBe(false)
+  } finally {
+    db.close()
+  }
+})
+
 it('fences live child PTYs by execution host, checks workspace-lineage fallbacks, and classifies refusals definitely', async () => {
   const { repoPath, store, db, runtime, client, addWorktree } = await setupRepoFixture()
   try {

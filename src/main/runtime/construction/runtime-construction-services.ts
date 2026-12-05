@@ -133,9 +133,12 @@ export abstract class RuntimeConstructionServices extends RuntimeAgentStatusRead
   /** L80: sole reader of a PTY record's tab/pane copies. */
   protected abstract captureTerminalPaneReader(): (pty: PtyPaneSource) => PtyPane
   protected abstract paneOfPty(pty: PtyPaneSource | null | undefined): PtyPane
-  abstract getLivePtyForHandle(handle: string, context?: IdentityRead): TerminalHandlePty | null
+  protected abstract getLivePtyForHandle(
+    handle: string,
+    context?: IdentityRead
+  ): TerminalHandlePty | null
   protected abstract getLiveLeafForHandle(handle: string): TerminalHandleLeaf
-  protected abstract getTerminalPtyForHandle(handle: string): { pty: RuntimePtyWorktreeRecord }
+  abstract getTerminalPtyForHandle(handle: string): { pty: RuntimePtyWorktreeRecord }
   abstract getTerminalPtyIdForHandle(handle: string): string | null
   protected abstract getExitWaitPtyForHandle(handle: string): { pty: RuntimePtyWorktreeRecord }
   protected abstract getRetainedHandlePty(handle: string): RuntimePtyWorktreeRecord | undefined

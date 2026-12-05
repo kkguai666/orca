@@ -154,7 +154,7 @@ export abstract class OrcaRuntimeWithBuildPtyTerminalSummary extends OrcaRuntime
   }
 
   /** The terminal a handle names: its runtime PTY, the PTY its retained handle was issued for, or the PTY its window pane shows. */
-  protected getTerminalPtyForHandle(handle: string): { pty: RuntimePtyWorktreeRecord } {
+  getTerminalPtyForHandle(handle: string): { pty: RuntimePtyWorktreeRecord } {
     const pty =
       this.getLivePtyForHandle(handle)?.pty ??
       this.getRetainedHandlePty(handle) ??
@@ -221,7 +221,7 @@ export abstract class OrcaRuntimeWithBuildPtyTerminalSummary extends OrcaRuntime
     return this.handles.has(handle) || named !== undefined
   }
 
-  getLivePtyForHandle(
+  protected getLivePtyForHandle(
     handle: string,
     context?: TerminalIdentityReadContext
   ): {
